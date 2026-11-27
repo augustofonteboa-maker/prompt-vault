@@ -139,6 +139,19 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>closeOverlay(
 $('#imageFile').onchange=e=>{const file=e.target.files[0];if(!file)return;if(tempImageUrl)URL.revokeObjectURL(tempImageUrl);tempImageUrl=URL.createObjectURL(file);$('#imagePath').value=tempImageUrl;notify('Imagem disponível nesta sessão. Para manter após fechar, copie-a para imagens/ e informe o caminho relativo.')};
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('#search').focus()}if(e.key==='Escape'){closeOverlay('modalOverlay');closeOverlay('formOverlay')}});
 render();
+// Prompts publicados no GitHub (prompts.json): entram na biblioteca sem apagar o que está salvo neste navegador.
+const DELETED_KEY='promptVault.deleted';
+function deletedIds(){try{return new Set(JSON.parse(localStorage.getItem(DELETED_KEY)||'[]'))}catch(e){return new Set()}}
+const _origDelete=$('#deleteBtn').onclick;
+$('#deleteBtn').onclick=()=>{const id=editingId;const before=prompts.length;_origDelete();if(id&&prompts.length<before){const d=deletedIds();d.add(id);try{localStorage.setItem(DELETED_KEY,JSON.stringify([...d]))}catch(e){}}};
+fetch('prompts.json',{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(remote=>{
+ if(!Array.isArray(remote))return;
+ const have=new Set(prompts.map(p=>p.id)),gone=deletedIds();
+ const fresh=remote.filter(p=>p&&p.id&&p.title&&p.prompt&&!have.has(p.id)&&!gone.has(p.id));
+ if(!fresh.length)return;
+ prompts=[...fresh,...prompts];persist();render();
+ notify(`${fresh.length} ${fresh.length===1?'prompt novo chegou':'prompts novos chegaram'}.`);
+}).catch(()=>{});
 })();
 </script>
 </body>
